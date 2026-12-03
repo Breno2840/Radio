@@ -3,6 +3,7 @@ package com.breno2840.radio
 import android.app.Application
 import android.content.ComponentName
 import android.net.Uri
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -25,6 +26,7 @@ data class RadioUiState(
     val usingCache: Boolean = false,
     val error: String? = null,
     val theme: String = "dynamic",
+    val batteryOptimizationIgnored: Boolean = false,
 )
 
 class RadioViewModel(application: Application) : AndroidViewModel(application) {
@@ -46,6 +48,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refresh()
+        refreshBatteryOptimizationStatus()
         val token = SessionToken(application, ComponentName(application, RadioPlaybackService::class.java))
         val future = MediaController.Builder(application, token).buildAsync()
         future.addListener({
@@ -90,6 +93,12 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         player.setMediaItem(item)
         player.prepare()
         player.play()
+    }
+
+    fun refreshBatteryOptimizationStatus() {
+        val powerManager = app.getSystemService(PowerManager::class.java)
+        val ignored = powerManager?.isIgnoringBatteryOptimizations(app.packageName) == true
+        _uiState.update { it.copy(batteryOptimizationIgnored = ignored) }
     }
 
     fun setTheme(theme: String) {
