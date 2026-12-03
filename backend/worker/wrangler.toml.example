@@ -1,0 +1,14 @@
+name = "radio-catalog-api"
+main = "src/index.js"
+compatibility_date = "2026-12-03"
+
+# Create a Rate Limiting binding in the Cloudflare dashboard and copy its
+# namespace_id below. This limits repeated requests per client IP.
+[[ratelimits]]
+name = "API_LIMITER"
+namespace_id = "REPLACE_WITH_RATE_LIMIT_NAMESPACE_ID"
+simple = { limit = 30, period = 60 }
+
+# Configure these as Worker secrets, never as plaintext in this file:
+# npx wrangler secret put SUPABASE_URL
+# npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
