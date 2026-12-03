@@ -1,6 +1,7 @@
 package com.breno2840.radio.ui
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -14,6 +15,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -37,6 +40,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +50,7 @@ import com.breno2840.radio.RadioViewModel
 
 @Composable
 fun RadioScreen(viewModel: RadioViewModel) {
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val state by viewModel.uiState.collectAsState()
     var showSettings by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
@@ -93,7 +98,7 @@ fun RadioScreen(viewModel: RadioViewModel) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = if (isLandscape) GridCells.Adaptive(minSize = 210.dp) else GridCells.Fixed(2),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -105,6 +110,7 @@ fun RadioScreen(viewModel: RadioViewModel) {
                             isCurrent = state.currentStationId == station.id,
                             isPlaying = state.currentStationId == station.id && state.isPlaying,
                             onClick = { viewModel.toggle(station) },
+                            isLandscape = isLandscape,
                         )
                     }
                 }
@@ -114,7 +120,7 @@ fun RadioScreen(viewModel: RadioViewModel) {
 }
 
 @Composable
-private fun StationCard(station: RadioStation, isCurrent: Boolean, isPlaying: Boolean, onClick: () -> Unit) {
+private fun StationCard(station: RadioStation, isCurrent: Boolean, isPlaying: Boolean, onClick: () -> Unit, isLandscape: Boolean) {
     val accent = MaterialTheme.colorScheme.primary
     val cardShape = RoundedCornerShape(24.dp)
     ElevatedCard(
@@ -125,7 +131,7 @@ private fun StationCard(station: RadioStation, isCurrent: Boolean, isPlaying: Bo
             .then(if (isCurrent) Modifier.border(2.dp, accent, cardShape) else Modifier)
             .clickable(onClick = onClick),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (isLandscape) 1.55f else 1f).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
             AsyncImage(
                 model = station.coverUrl,
                 contentDescription = "Capa de ${station.name}",
@@ -146,8 +152,8 @@ private fun StationCard(station: RadioStation, isCurrent: Boolean, isPlaying: Bo
                 PlayingIndicator(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
             }
         }
-        Column(Modifier.padding(horizontal = 13.dp, vertical = 12.dp)) {
-            Text(station.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.padding(horizontal = if (isLandscape) 10.dp else 13.dp, vertical = if (isLandscape) 8.dp else 12.dp)) {
+            Text(station.name, style = if (isLandscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(station.description.ifBlank { station.category }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -194,7 +200,7 @@ private fun SettingsScreen(
         }
 
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Surface(
@@ -321,7 +327,7 @@ private fun AboutScreen(onBack: () -> Unit, onLicenses: () -> Unit) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Voltar") }
             Text("Sobre", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primaryContainer) {
@@ -363,7 +369,7 @@ private fun LicensesScreen(onBack: () -> Unit) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Voltar") }
             Text("Licenças", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("O aplicativo utiliza componentes de código aberto distribuídos sob a licença Apache License 2.0.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             libraries.forEach { (name, author) ->
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
