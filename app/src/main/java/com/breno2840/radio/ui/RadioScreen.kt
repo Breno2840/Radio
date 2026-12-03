@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -97,12 +98,14 @@ fun RadioScreen(viewModel: RadioViewModel) {
 @Composable
 private fun StationCard(station: RadioStation, isCurrent: Boolean, isPlaying: Boolean, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
+    val cardShape = RoundedCornerShape(24.dp)
     ElevatedCard(
-        shape = RoundedCornerShape(24.dp),
+        shape = cardShape,
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth().then(
-            if (isCurrent) Modifier.border(2.dp, accent, RoundedCornerShape(24.dp)) else Modifier
-        ).clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth()
+            .clip(cardShape)
+            .then(if (isCurrent) Modifier.border(2.dp, accent, cardShape) else Modifier)
+            .clickable(onClick = onClick),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
             AsyncImage(
