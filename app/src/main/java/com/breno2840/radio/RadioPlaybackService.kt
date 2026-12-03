@@ -4,6 +4,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultLoadErrorHandlingPolicy
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.common.util.UnstableApi
@@ -28,6 +29,7 @@ class RadioPlaybackService : MediaSessionService() {
                 true,
             )
             .setHandleAudioBecomingNoisy(true)
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(0))
             .build()
         player.repeatMode = Player.REPEAT_MODE_ONE
         mediaSession = MediaSession.Builder(this, player).build()
