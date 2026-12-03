@@ -2,7 +2,6 @@ package com.breno2840.radio.ui
 
 import android.content.Intent
 import android.net.Uri
-import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -16,9 +15,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Refresh
@@ -47,6 +48,7 @@ fun RadioScreen(viewModel: RadioViewModel) {
     if (showSettings) {
         SettingsScreen(
             selectedTheme = state.theme,
+            batteryOptimizationIgnored = state.batteryOptimizationIgnored,
             onThemeSelected = viewModel::setTheme,
             onBack = { showSettings = false },
         )
@@ -110,6 +112,16 @@ private fun StationCard(station: RadioStation, isCurrent: Boolean, isPlaying: Bo
                 contentScale = ContentScale.Crop,
             )
             if (isPlaying) {
+                Row(
+                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
+                        .background(Color(0xD9000000), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(Modifier.size(7.dp).background(Color(0xFFFF5252), CircleShape))
+                    Text("AO VIVO", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                }
                 PlayingIndicator(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
             }
         }
@@ -133,59 +145,133 @@ private fun PlayingIndicator(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SettingsScreen(selectedTheme: String, onThemeSelected: (String) -> Unit, onBack: () -> Unit) {
+private fun SettingsScreen(
+    selectedTheme: String,
+    batteryOptimizationIgnored: Boolean,
+    onThemeSelected: (String) -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
-    val powerManager = remember { context.getSystemService(PowerManager::class.java) }
-    val exempt = remember { mutableStateOf(powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true) }
+    var themeMenuExpanded by remember { mutableStateOf(false) }
+    val themes = listOf(
+        Triple("dynamic", "Dinâmico", Color(0xFF78909C)),
+        Triple("purple", "Roxo Retrô", Color(0xFF9C6ADE)),
+        Triple("graphite", "Grafite", Color(0xFF65717D)),
+        Triple("ocean", "Oceano", Color(0xFF168CBA)),
+        Triple("amber", "Âmbar", Color(0xFFD69A27)),
+    )
+    val currentTheme = themes.firstOrNull { it.first == selectedTheme } ?: themes.first()
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Voltar") }
             Text("Configurações", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Palette, null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(10.dp))
-                Text("Aparência", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            }
-            Text("Escolha um tema para todo o aplicativo.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
-            val themes = listOf(
-                "dynamic" to "Dinâmico",
-                "purple" to "Roxo Retrô",
-                "graphite" to "Grafite",
-                "ocean" to "Oceano",
-                "amber" to "Âmbar",
-            )
-            themes.forEach { (key, label) ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (selectedTheme == key) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onThemeSelected(key) },
-                ) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = selectedTheme == key, onClick = { onThemeSelected(key) })
-                        Text(label, modifier = Modifier.padding(start = 8.dp), fontWeight = if (selectedTheme == key) FontWeight.SemiBold else FontWeight.Normal)
-                        Spacer(Modifier.weight(1f))
-                        if (key == "dynamic") Text("Padrão", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Radio, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(9.dp))
+                        Text("Reprodução em segundo plano", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text(
+                        "Permita que o Radio continue tocando com a tela desligada.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                data = Uri.parse("package:${context.packageName}")
+                            }
+                            runCatching { context.startActivity(intent) }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (batteryOptimizationIgnored) "Otimização desativada" else "Desativar otimização de bateria")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(8.dp).background(
+                                if (batteryOptimizationIgnored) Color(0xFF2E9D63) else MaterialTheme.colorScheme.outline,
+                                CircleShape,
+                            ),
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            if (batteryOptimizationIgnored) "Funcionamento em segundo plano permitido"
+                            else "O Android ainda pode limitar a reprodução",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            Text("Reprodução em segundo plano", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text("O Android pode limitar aplicativos em segundo plano para economizar bateria. Se a reprodução for interrompida, você pode permitir que o Radio funcione sem essa otimização.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp))
-            OutlinedButton(
-                onClick = {
-                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                        data = Uri.parse("package:${context.packageName}")
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Palette, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(9.dp))
+                    Text("Aparência", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                }
+                Text(
+                    "Escolha as cores de todo o aplicativo.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Box {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth().clickable { themeMenuExpanded = true },
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(18.dp).background(currentTheme.third, CircleShape))
+                            Text(
+                                currentTheme.second,
+                                modifier = Modifier.weight(1f).padding(start = 11.dp),
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Icon(Icons.Rounded.ArrowDropDown, "Selecionar tema")
+                        }
                     }
-                    runCatching { context.startActivity(intent) }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (exempt.value) "Otimização já desativada" else "Permitir funcionamento em segundo plano")
+                    DropdownMenu(
+                        expanded = themeMenuExpanded,
+                        onDismissRequest = { themeMenuExpanded = false },
+                    ) {
+                        themes.forEach { theme ->
+                            DropdownMenuItem(
+                                text = { Text(theme.second) },
+                                leadingIcon = { Box(Modifier.size(18.dp).background(theme.third, CircleShape)) },
+                                trailingIcon = {
+                                    if (selectedTheme == theme.first) {
+                                        Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    }
+                                },
+                                onClick = {
+                                    onThemeSelected(theme.first)
+                                    themeMenuExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
             }
-            Text("Status: ${if (exempt.value) "sem otimização de bateria" else "otimização do Android ativa"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
