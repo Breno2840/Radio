@@ -3,6 +3,8 @@ package com.breno2840.radio
 import android.app.Application
 import android.content.ComponentName
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -10,18 +12,23 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class RadioUiState(
     val stations: List<RadioStation> = emptyList(),
     val currentStationId: String? = null,
     val isPlaying: Boolean = false,
+    val connectionStatus: String? = null,
+    val connectionAttempt: Int = 0,
     val isLoading: Boolean = true,
     val usingCache: Boolean = false,
     val error: String? = null,
@@ -34,6 +41,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = RadioCatalogRepository(application)
     private val preferences = application.getSharedPreferences("radio_preferences", 0)
     private var controller: MediaController? = null
+    private var retryJob: Job? = null
     private val _uiState = MutableStateFlow(RadioUiState(theme = preferences.getString("theme", "dynamic") ?: "dynamic"))
     val uiState: StateFlow<RadioUiState> = _uiState.asStateFlow()
 
@@ -42,7 +50,41 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(isPlaying = isPlaying) }
         }
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            _uiState.update { it.copy(currentStationId = mediaItem?.mediaId) }
+            retryJob?.cancel()
+            _uiState.update {
+                it.copy(currentStationId = mediaItem?.mediaId, connectionStatus = null, connectionAttempt = 0)
+            }
+        }
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) {
+                retryJob?.cancel()
+                _uiState.update { it.copy(connectionStatus = "online", connectionAttempt = 0) }
+            }
+        }
+        override fun onPlayerError(error: PlaybackException) {
+            retryJob?.cancel()
+            retryJob = viewModelScope.launch {
+                val attempt = _uiState.value.connectionAttempt.coerceAtLeast(1)
+                if (attempt < 3) {
+                    _uiState.update { it.copy(connectionStatus = "connecting") }
+                    delay(1500)
+                    val player = controller ?: return@launch
+                    if (_uiState.value.currentStationId != null) {
+                        _uiState.update { it.copy(connectionAttempt = attempt + 1) }
+                        player.prepare()
+                        player.play()
+                    }
+                } else {
+                    val connectivity = app.getSystemService(ConnectivityManager::class.java)
+                    val network = connectivity?.activeNetwork
+                    val capabilities = connectivity?.getNetworkCapabilities(network)
+                    val hasInternet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    _uiState.update {
+                        it.copy(connectionStatus = if (hasInternet) "station_unavailable" else "no_internet")
+                    }
+                }
+            }
         }
     }
 
@@ -80,6 +122,8 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
             player.pause()
             return
         }
+        retryJob?.cancel()
+        _uiState.update { it.copy(connectionStatus = "connecting", connectionAttempt = 1) }
         val metadata = MediaMetadata.Builder()
             .setTitle(station.name)
             .setArtist(station.description)
@@ -107,6 +151,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        retryJob?.cancel()
         controller?.removeListener(playerListener)
         controller?.release()
         controller = null
