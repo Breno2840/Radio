@@ -1,0 +1,15 @@
+
+name = "radio-catalog-api"
+main = "src/index.js"
+compatibility_date = "2026-12-03"
+
+# Rate limiting: 10 requests per 60 seconds per IP.
+[[ratelimits]]
+name = "API_LIMITER"
+namespace_id = "2840"
+simple = { limit = 10, period = 60 }
+
+# Keep these as Cloudflare Worker secrets.
+# Never put credentials in this file.
+# npx wrangler secret put SUPABASE_URL
+# npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
