@@ -3,6 +3,7 @@ package com.breno2840.radio.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -49,6 +50,14 @@ fun RadioScreen(viewModel: RadioViewModel) {
     var showSettings by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showSettings || showAbout || showLicenses) {
+        when {
+            showLicenses -> showLicenses = false
+            showAbout -> showAbout = false
+            showSettings -> showSettings = false
+        }
+    }
 
     if (showLicenses) {
         LicensesScreen(onBack = { showLicenses = false })
