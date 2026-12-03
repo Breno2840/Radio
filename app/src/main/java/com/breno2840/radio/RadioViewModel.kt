@@ -135,6 +135,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
             .setMediaMetadata(metadata)
             .build()
         player.setMediaItem(item)
+        _uiState.update { it.copy(connectionStatus = "connecting", connectionAttempt = 1) }
         player.prepare()
         player.play()
     }
