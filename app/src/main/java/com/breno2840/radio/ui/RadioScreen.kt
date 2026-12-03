@@ -111,6 +111,8 @@ fun RadioScreen(viewModel: RadioViewModel) {
                             isPlaying = state.currentStationId == station.id && state.isPlaying,
                             onClick = { viewModel.toggle(station) },
                             isLandscape = isLandscape,
+                            connectionStatus = if (state.currentStationId == station.id) state.connectionStatus else null,
+                            connectionAttempt = state.connectionAttempt,
                         )
                     }
                 }
@@ -120,7 +122,15 @@ fun RadioScreen(viewModel: RadioViewModel) {
 }
 
 @Composable
-private fun StationCard(station: RadioStation, isCurrent: Boolean, isPlaying: Boolean, onClick: () -> Unit, isLandscape: Boolean) {
+private fun StationCard(
+    station: RadioStation,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    isLandscape: Boolean,
+    connectionStatus: String?,
+    connectionAttempt: Int,
+) {
     val accent = MaterialTheme.colorScheme.primary
     val cardShape = RoundedCornerShape(24.dp)
     ElevatedCard(
@@ -138,6 +148,26 @@ private fun StationCard(station: RadioStation, isCurrent: Boolean, isPlaying: Bo
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
+            if (connectionStatus != null) {
+                val statusText = when (connectionStatus) {
+                    "online" -> "NO AR"
+                    "connecting" -> "CONECTANDO $connectionAttempt/3"
+                    "station_unavailable" -> "RÁDIO INDISPONÍVEL"
+                    "no_internet" -> "SEM INTERNET"
+                    else -> ""
+                }
+                if (statusText.isNotEmpty()) {
+                    Text(
+                        statusText,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
+                            .background(Color(0xE6000000), RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
             if (isPlaying) {
                 Row(
                     modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
