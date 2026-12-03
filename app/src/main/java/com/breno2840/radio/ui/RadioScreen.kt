@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Refresh
@@ -45,12 +47,19 @@ import com.breno2840.radio.RadioViewModel
 fun RadioScreen(viewModel: RadioViewModel) {
     val state by viewModel.uiState.collectAsState()
     var showSettings by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+    var showLicenses by remember { mutableStateOf(false) }
 
-    if (showSettings) {
+    if (showLicenses) {
+        LicensesScreen(onBack = { showLicenses = false })
+    } else if (showAbout) {
+        AboutScreen(onBack = { showAbout = false }, onLicenses = { showLicenses = true })
+    } else if (showSettings) {
         SettingsScreen(
             selectedTheme = state.theme,
             batteryOptimizationIgnored = state.batteryOptimizationIgnored,
             onThemeSelected = viewModel::setTheme,
+            onAbout = { showAbout = true },
             onBack = { showSettings = false },
         )
     } else {
@@ -152,6 +161,7 @@ private fun SettingsScreen(
     selectedTheme: String,
     batteryOptimizationIgnored: Boolean,
     onThemeSelected: (String) -> Unit,
+    onAbout: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -274,6 +284,92 @@ private fun SettingsScreen(
                         }
                     }
                 }
+            }
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onAbout),
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Sobre", fontWeight = FontWeight.SemiBold)
+                        Text("Informações do aplicativo e licenças", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun AboutScreen(onBack: () -> Unit, onLicenses: () -> Unit) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Voltar") }
+            Text("Sobre", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Icon(Icons.Rounded.Radio, null, modifier = Modifier.padding(20.dp).size(42.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Text("Rádios", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("Versão 0.2.0", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Suas estações favoritas em um só lugar, com reprodução em segundo plano.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Text("Desenvolvido por Breno2840", style = MaterialTheme.typography.bodyMedium)
+            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().clickable(onClick = onLicenses)) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Description, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Licenças de terceiros", fontWeight = FontWeight.SemiBold)
+                        Text("Bibliotecas utilizadas neste aplicativo", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Rounded.ArrowDropDown, null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LicensesScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val libraries = listOf(
+        "Jetpack Compose e Material 3" to "AndroidX / Google",
+        "AndroidX Core e Activity" to "Android Open Source Project",
+        "Media3 (ExoPlayer e MediaSession)" to "Android Open Source Project",
+        "Coil" to "Coil Contributors",
+        "Kotlin" to "JetBrains",
+    )
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Voltar") }
+            Text("Licenças", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("O aplicativo utiliza componentes de código aberto distribuídos sob a licença Apache License 2.0.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            libraries.forEach { (name, author) ->
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(name, fontWeight = FontWeight.SemiBold)
+                        Text(author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Apache License 2.0", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            OutlinedButton(onClick = {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.apache.org/licenses/LICENSE-2.0"))
+                runCatching { context.startActivity(intent) }
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text("Consultar texto completo da licença")
             }
         }
     }
