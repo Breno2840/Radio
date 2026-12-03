@@ -3,7 +3,7 @@ name: Build
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, vibe/radio-app-cc4ee5]
 
 jobs:
   build:
