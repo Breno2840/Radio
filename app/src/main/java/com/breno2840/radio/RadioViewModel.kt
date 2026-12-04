@@ -33,6 +33,7 @@ data class RadioUiState(
     val usingCache: Boolean = false,
     val error: String? = null,
     val theme: String = "dynamic",
+    val accessibilityMode: Boolean = false,
     val batteryOptimizationIgnored: Boolean = false,
 )
 
@@ -42,7 +43,7 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("radio_preferences", 0)
     private var controller: MediaController? = null
     private var retryJob: Job? = null
-    private val _uiState = MutableStateFlow(RadioUiState(theme = preferences.getString("theme", "dynamic") ?: "dynamic"))
+    private val _uiState = MutableStateFlow(RadioUiState(theme = preferences.getString("theme", "dynamic") ?: "dynamic", accessibilityMode = preferences.getBoolean("accessibility_mode", false)))
     val uiState: StateFlow<RadioUiState> = _uiState.asStateFlow()
 
     private val playerListener = object : Player.Listener {
@@ -149,6 +150,11 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     fun setTheme(theme: String) {
         preferences.edit().putString("theme", theme).apply()
         _uiState.update { it.copy(theme = theme) }
+    }
+
+    fun setAccessibilityMode(enabled: Boolean) {
+        preferences.edit().putBoolean("accessibility_mode", enabled).apply()
+        _uiState.update { it.copy(accessibilityMode = enabled) }
     }
 
     override fun onCleared() {
