@@ -1,9 +1,10 @@
-name: Build
+name: Build APKs
 
 on:
   pull_request:
   push:
     branches: [main, vibe/radio-app-cc4ee5]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -21,8 +22,19 @@ jobs:
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon
 
-      - name: Upload APK artifact
+      - name: Build release APK
+        run: gradle :app:assembleRelease --no-daemon
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: radio-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload final APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: radio-final-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
