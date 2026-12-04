@@ -16,6 +16,14 @@ android {
         versionName = "0.2.0"
     }
 
+    buildTypes {
+        release {
+            // Installable release variant for testing; replace with a private release key before store publication.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+        }
+    }
+
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
