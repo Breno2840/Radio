@@ -152,7 +152,7 @@ private fun StationCard(
                 val statusText = when (connectionStatus) {
                     "online" -> "NO AR"
                     "connecting" -> "CONECTANDO $connectionAttempt/3"
-                    "station_unavailable" -> "RÁDIO INDISPONÍVEL"
+                    "station_unavailable" -> "POSSÍVEL FORA DO AR"
                     "no_internet" -> "SEM INTERNET"
                     else -> ""
                 }
