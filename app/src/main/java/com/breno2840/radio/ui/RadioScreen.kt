@@ -20,6 +20,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -71,8 +73,10 @@ fun RadioScreen(viewModel: RadioViewModel) {
     } else if (showSettings) {
         SettingsScreen(
             selectedTheme = state.theme,
+            accessibilityMode = state.accessibilityMode,
             batteryOptimizationIgnored = state.batteryOptimizationIgnored,
             onThemeSelected = viewModel::setTheme,
+            onAccessibilityModeSelected = viewModel::setAccessibilityMode,
             onAbout = { showAbout = true },
             onBack = { showSettings = false },
         )
@@ -97,23 +101,26 @@ fun RadioScreen(viewModel: RadioViewModel) {
             } else if (state.isLoading && state.stations.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else {
-                LazyVerticalGrid(
-                    columns = if (isLandscape) GridCells.Adaptive(minSize = 210.dp) else GridCells.Fixed(2),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(state.stations, key = { it.id }) { station ->
-                        StationCard(
-                            station = station,
-                            isCurrent = state.currentStationId == station.id,
-                            isPlaying = state.currentStationId == station.id && state.isPlaying,
-                            onClick = { viewModel.toggle(station) },
-                            isLandscape = isLandscape,
-                            connectionStatus = if (state.currentStationId == station.id) state.connectionStatus else null,
-                            connectionAttempt = state.connectionAttempt,
-                        )
+                if (state.accessibilityMode) {
+                    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+                        items(state.stations, key = { it.id }) { station ->
+                            AccessibleStationCard(station, state.currentStationId == station.id && state.isPlaying,
+                                if (state.currentStationId == station.id) state.connectionStatus else null) { viewModel.toggle(station) }
+                        }
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = if (isLandscape) GridCells.Adaptive(minSize = 210.dp) else GridCells.Fixed(2),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(state.stations, key = { it.id }) { station ->
+                            StationCard(station, state.currentStationId == station.id, state.currentStationId == station.id && state.isPlaying,
+                                { viewModel.toggle(station) }, isLandscape,
+                                if (state.currentStationId == station.id) state.connectionStatus else null, state.connectionAttempt)
+                        }
                     }
                 }
             }
@@ -190,6 +197,30 @@ private fun StationCard(
 }
 
 @Composable
+private fun AccessibleStationCard(station: RadioStation, isPlaying: Boolean, connectionStatus: String?, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().clip(shape).clickable(onClick = onClick)) {
+        Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 104.dp).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            AsyncImage(model = station.coverUrl, contentDescription = "Imagem da ${station.name}",
+                modifier = Modifier.size(80.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(station.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(station.description.ifBlank { station.category }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when (connectionStatus) {
+                    "online" -> Text("NO AR", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    "station_unavailable" -> Text("POSSÍVEL FORA DO AR", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    "no_internet" -> Text("SEM INTERNET", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+                if (isPlaying) Text("TOCANDO AGORA", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+            Text(if (isPlaying) "Ⅱ" else "▶", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
 private fun PlayingIndicator(modifier: Modifier = Modifier) {
     Row(modifier.height(20.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
         val durations = listOf(520, 640, 440, 720)
@@ -204,8 +235,10 @@ private fun PlayingIndicator(modifier: Modifier = Modifier) {
 @Composable
 private fun SettingsScreen(
     selectedTheme: String,
+    accessibilityMode: Boolean,
     batteryOptimizationIgnored: Boolean,
     onThemeSelected: (String) -> Unit,
+    onAccessibilityModeSelected: (Boolean) -> Unit,
     onAbout: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -278,6 +311,16 @@ private fun SettingsScreen(
                 }
             }
 
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().clickable { onAccessibilityModeSelected(!accessibilityMode) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Modo de acessibilidade", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Ativa textos maiores, lista de rádios, áreas de toque ampliadas e contraste reforçado.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (accessibilityMode) "Ativado" else "Desativado · Interface padrão", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Switch(checked = accessibilityMode, onCheckedChange = onAccessibilityModeSelected)
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Palette, null, tint = MaterialTheme.colorScheme.primary)
