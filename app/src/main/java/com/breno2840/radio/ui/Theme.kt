@@ -3,6 +3,7 @@ package com.breno2840.radio.ui
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -21,7 +22,7 @@ private val amberLight = lightColorScheme(primary = Color(0xFF805600), secondary
 private val amberDark = darkColorScheme(primary = Color(0xFFFFD080), secondary = Color(0xFFE5CDA8), tertiary = Color(0xFFF2B8A8))
 
 @Composable
-fun RadioTheme(theme: String = "dynamic", darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun RadioTheme(theme: String = "dynamic", accessibilityMode: Boolean = false, darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val context = LocalContext.current
     val scheme = when (theme) {
         "purple" -> if (darkTheme) purpleDark else purpleLight
@@ -32,5 +33,40 @@ fun RadioTheme(theme: String = "dynamic", darkTheme: Boolean = isSystemInDarkThe
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else if (darkTheme) purpleDark else purpleLight
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    val accessibleScheme = if (accessibilityMode) {
+        if (darkTheme) scheme.copy(
+            onSurface = Color(0xFFFFFFFF),
+            onSurfaceVariant = Color(0xFFE0E0E0),
+            outline = Color(0xFFBDBDBD),
+        ) else scheme.copy(
+            onSurface = Color(0xFF111111),
+            onSurfaceVariant = Color(0xFF292929),
+            outline = Color(0xFF555555),
+        )
+    } else scheme
+    val typography = if (accessibilityMode) {
+        val base = Typography()
+        fun enlarged(style: androidx.compose.ui.text.TextStyle) = style.copy(
+            fontSize = style.fontSize * 1.12f,
+            lineHeight = style.lineHeight * 1.08f,
+        )
+        base.copy(
+            displayLarge = enlarged(base.displayLarge),
+            displayMedium = enlarged(base.displayMedium),
+            displaySmall = enlarged(base.displaySmall),
+            headlineLarge = enlarged(base.headlineLarge),
+            headlineMedium = enlarged(base.headlineMedium),
+            headlineSmall = enlarged(base.headlineSmall),
+            titleLarge = enlarged(base.titleLarge),
+            titleMedium = enlarged(base.titleMedium),
+            titleSmall = enlarged(base.titleSmall),
+            bodyLarge = enlarged(base.bodyLarge),
+            bodyMedium = enlarged(base.bodyMedium),
+            bodySmall = enlarged(base.bodySmall),
+            labelLarge = enlarged(base.labelLarge),
+            labelMedium = enlarged(base.labelMedium),
+            labelSmall = enlarged(base.labelSmall),
+        )
+    } else Typography()
+    MaterialTheme(colorScheme = accessibleScheme, typography = typography, content = content)
 }
