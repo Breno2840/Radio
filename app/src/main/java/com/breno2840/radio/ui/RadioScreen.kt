@@ -119,7 +119,7 @@ fun RadioScreen(viewModel: RadioViewModel) {
                         items(state.stations, key = { it.id }) { station ->
                             StationCard(station, state.currentStationId == station.id, state.currentStationId == station.id && state.isPlaying,
                                 { viewModel.toggle(station) }, isLandscape,
-                                if (state.currentStationId == station.id) state.connectionStatus else null, state.connectionAttempt)
+                                if (state.currentStationId == station.id) state.connectionStatus else null)
                         }
                     }
                 }
@@ -136,7 +136,6 @@ private fun StationCard(
     onClick: () -> Unit,
     isLandscape: Boolean,
     connectionStatus: String?,
-    connectionAttempt: Int,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val cardShape = RoundedCornerShape(24.dp)
@@ -158,7 +157,6 @@ private fun StationCard(
             if (connectionStatus != null) {
                 val statusText = when (connectionStatus) {
                     "online" -> "NO AR"
-                    "connecting" -> "CONECTANDO $connectionAttempt/3"
                     "station_unavailable" -> "POSSÍVEL FORA DO AR"
                     "no_internet" -> "SEM INTERNET"
                     else -> ""
