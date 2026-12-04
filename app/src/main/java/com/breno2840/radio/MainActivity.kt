@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val state by viewModel.uiState.collectAsState()
-            RadioTheme(theme = state.theme) {
+            RadioTheme(theme = state.theme, accessibilityMode = state.accessibilityMode) {
                 Surface(
                     modifier = Modifier.fillMaxSize().navigationBarsPadding(),
                     color = MaterialTheme.colorScheme.background,
