@@ -159,20 +159,22 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         retryJob?.cancel()
-        if (_uiState.value.currentStationId == station.id) {
-            val isConnecting = _uiState.value.connectionStatus == "connecting" ||
-                player.playbackState == Player.STATE_BUFFERING
-            if (player.isPlaying || isConnecting) {
-                player.stop()
-                player.clearMediaItems()
-                _uiState.update {
-                    it.copy(currentStationId = null, isPlaying = false, connectionStatus = null, connectionAttempt = 0)
-                }
-            } else if (player.currentMediaItem != null) {
-                _uiState.update { it.copy(connectionStatus = "connecting", connectionAttempt = 1) }
-                player.play()
-            } else {
-                startStation(player, station)
+        val sameStationIsLoaded = player.currentMediaItem?.mediaId == station.id
+
+        if (sameStationIsLoaded) {
+            // A second tap on the currently selected station always means stop,
+            // regardless of whether the stream is playing, buffering or preparing.
+            pendingStation = null
+            player.pause()
+            player.stop()
+            player.clearMediaItems()
+            _uiState.update {
+                it.copy(
+                    currentStationId = null,
+                    isPlaying = false,
+                    connectionStatus = null,
+                    connectionAttempt = 0,
+                )
             }
             return
         }
