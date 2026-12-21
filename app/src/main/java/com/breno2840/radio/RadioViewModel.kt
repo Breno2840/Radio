@@ -42,24 +42,44 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = RadioCatalogRepository(application)
     private val preferences = application.getSharedPreferences("radio_preferences", 0)
     private var controller: MediaController? = null
+    private var pendingStation: RadioStation? = null
     private var retryJob: Job? = null
     private val _uiState = MutableStateFlow(RadioUiState(theme = preferences.getString("theme", "dynamic") ?: "dynamic", accessibilityMode = preferences.getBoolean("accessibility_mode", false)))
     val uiState: StateFlow<RadioUiState> = _uiState.asStateFlow()
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            _uiState.update { it.copy(isPlaying = isPlaying) }
+            _uiState.update {
+                it.copy(
+                    isPlaying = isPlaying,
+                    connectionStatus = if (isPlaying) "online"
+                        else if (it.connectionStatus == "online") null else it.connectionStatus,
+                    connectionAttempt = if (isPlaying) 0 else it.connectionAttempt,
+                )
+            }
         }
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             retryJob?.cancel()
             _uiState.update {
-                it.copy(currentStationId = mediaItem?.mediaId, connectionStatus = null, connectionAttempt = 0)
+                it.copy(
+                    currentStationId = mediaItem?.mediaId,
+                    connectionStatus = if (mediaItem != null) "connecting" else null,
+                    connectionAttempt = 0,
+                    isPlaying = false,
+                )
             }
         }
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_READY) {
-                retryJob?.cancel()
-                _uiState.update { it.copy(connectionStatus = "online", connectionAttempt = 0) }
+            when (playbackState) {
+                Player.STATE_BUFFERING -> {
+                    _uiState.update { it.copy(connectionStatus = "connecting", isPlaying = false) }
+                }
+                Player.STATE_READY -> {
+                    retryJob?.cancel()
+                    if (controller?.isPlaying == true) {
+                        _uiState.update { it.copy(connectionStatus = "online", connectionAttempt = 0) }
+                    }
+                }
             }
         }
         override fun onPlayerError(error: PlaybackException) {
@@ -101,6 +121,10 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(currentStationId = newController.currentMediaItem?.mediaId, isPlaying = newController.isPlaying)
                 }
+                pendingStation?.let { station ->
+                    pendingStation = null
+                    startStation(newController, station)
+                }
             }
         }, ContextCompat.getMainExecutor(application))
     }
@@ -118,13 +142,54 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggle(station: RadioStation) {
-        val player = controller ?: return
-        if (_uiState.value.currentStationId == station.id && player.isPlaying) {
-            player.pause()
+        val player = controller
+        if (player == null) {
+            if (pendingStation?.id == station.id) {
+                pendingStation = null
+                _uiState.update {
+                    it.copy(currentStationId = null, isPlaying = false, connectionStatus = null, connectionAttempt = 0)
+                }
+            } else {
+                pendingStation = station
+                _uiState.update {
+                    it.copy(currentStationId = station.id, isPlaying = false, connectionStatus = "connecting", connectionAttempt = 1)
+                }
+            }
             return
         }
+
         retryJob?.cancel()
-        _uiState.update { it.copy(connectionStatus = "connecting", connectionAttempt = 1) }
+        if (_uiState.value.currentStationId == station.id) {
+            val isConnecting = _uiState.value.connectionStatus == "connecting" ||
+                player.playbackState == Player.STATE_BUFFERING
+            if (player.isPlaying || isConnecting) {
+                player.stop()
+                player.clearMediaItems()
+                _uiState.update {
+                    it.copy(currentStationId = null, isPlaying = false, connectionStatus = null, connectionAttempt = 0)
+                }
+            } else if (player.currentMediaItem != null) {
+                _uiState.update { it.copy(connectionStatus = "connecting", connectionAttempt = 1) }
+                player.play()
+            } else {
+                startStation(player, station)
+            }
+            return
+        }
+
+        startStation(player, station)
+    }
+
+    private fun startStation(player: MediaController, station: RadioStation) {
+        retryJob?.cancel()
+        _uiState.update {
+            it.copy(
+                currentStationId = station.id,
+                isPlaying = false,
+                connectionStatus = "connecting",
+                connectionAttempt = 1,
+            )
+        }
         val metadata = MediaMetadata.Builder()
             .setTitle(station.name)
             .setArtist(station.description)
@@ -136,7 +201,6 @@ class RadioViewModel(application: Application) : AndroidViewModel(application) {
             .setMediaMetadata(metadata)
             .build()
         player.setMediaItem(item)
-        _uiState.update { it.copy(connectionStatus = "connecting", connectionAttempt = 1) }
         player.prepare()
         player.play()
     }
